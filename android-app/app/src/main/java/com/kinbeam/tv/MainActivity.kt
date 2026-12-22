@@ -3,6 +3,8 @@ package com.kinbeam.tv
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +18,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
@@ -28,8 +31,8 @@ import java.util.concurrent.Executors
 
 /**
  * Native Fire TV 4K & Google TV receiver app.
- * Uses direct HTTPS reads to Firebase Firestore (no Google Play Services required),
- * so it works identically on Fire OS and Google TV across different networks.
+ * Uses direct HTTPS reads to Firebase Firestore (no Google Play Services required)
+ * and bright D-pad focus outlines so every button is unmistakable with a TV remote.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -41,11 +44,13 @@ class MainActivity : AppCompatActivity() {
     private val uiHandler = Handler(Looper.getMainLooper())
 
     private lateinit var codeInput: EditText
+    private lateinit var connectBtn: Button
     private lateinit var statusText: TextView
     private lateinit var messageText: TextView
     private lateinit var appTitleText: TextView
     private lateinit var downloadBtn: Button
     private lateinit var accessBtn: Button
+    private lateinit var hintText: TextView
 
     private var activeRoomCode: String = ""
     private var queuedUrl: String = ""
@@ -61,19 +66,75 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    /**
+     * Builds a high-contrast TV focus drawable so the currently selected button
+     * always has a thick white/blue outline and bright highlight on Fire TV / Google TV.
+     */
+    private fun makeTvButtonBg(normalColor: String, focusedColor: String, borderColor: String = "#FFFFFF"): StateListDrawable {
+        val focused = GradientDrawable().apply {
+            setColor(Color.parseColor(focusedColor))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(4), Color.parseColor(borderColor))
+        }
+        val normal = GradientDrawable().apply {
+            setColor(Color.parseColor(normalColor))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(2), Color.parseColor("#33FFFFFF"))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), focused)
+            addState(intArrayOf(android.R.attr.state_selected), focused)
+            addState(intArrayOf(android.R.attr.state_pressed), focused)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    private fun makeInputBg(): StateListDrawable {
+        val focused = GradientDrawable().apply {
+            setColor(Color.parseColor("#1E293B"))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(4), Color.parseColor("#38BDF8"))
+        }
+        val normal = GradientDrawable().apply {
+            setColor(Color.parseColor("#1E293B"))
+            cornerRadius = dp(12).toFloat()
+            setStroke(dp(2), Color.parseColor("#475569"))
+        }
+        return StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), focused)
+            addState(intArrayOf(), normal)
+        }
+    }
+
+    private fun attachFocusScale(view: View) {
+        view.setOnFocusChangeListener { v, hasFocus ->
+            val scale = if (hasFocus) 1.07f else 1.0f
+            v.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            isFillViewport = true
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor("#0F172A"))
-            setPadding(72, 56, 72, 56)
+            setPadding(dp(40), dp(28), dp(40), dp(28))
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
         val heading = TextView(this).apply {
             text = "KinBeam TV"
-            textSize = 36f
+            textSize = 32f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         }
@@ -81,9 +142,10 @@ class MainActivity : AppCompatActivity() {
 
         statusText = TextView(this).apply {
             text = "Enter the 6-digit code from your PC Side"
-            textSize = 20f
+            textSize = 18f
             setTextColor(Color.parseColor("#38BDF8"))
-            setPadding(0, 14, 0, 28)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, dp(18))
         }
         root.addView(statusText)
 
@@ -94,25 +156,31 @@ class MainActivity : AppCompatActivity() {
 
         codeInput = EditText(this).apply {
             hint = "6-digit code"
-            textSize = 28f
+            textSize = 24f
             typeface = Typeface.MONOSPACE
             setTextColor(Color.WHITE)
             setHintTextColor(Color.parseColor("#94A3B8"))
-            setBackgroundColor(Color.parseColor("#1E293B"))
-            setPadding(36, 20, 36, 20)
+            background = makeInputBg()
+            setPadding(dp(24), dp(14), dp(24), dp(14))
             inputType = InputType.TYPE_CLASS_NUMBER
             filters = arrayOf(InputFilter.LengthFilter(6))
-            minWidth = 340
+            minWidth = dp(210)
             gravity = Gravity.CENTER
+            isFocusable = true
+            isFocusableInTouchMode = true
         }
+        attachFocusScale(codeInput)
         codeRow.addView(codeInput)
 
-        val connectBtn = Button(this).apply {
+        connectBtn = Button(this).apply {
             text = "Connect"
-            textSize = 20f
+            textSize = 18f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#2563EB"))
-            setPadding(40, 20, 40, 20)
+            background = makeTvButtonBg("#2563EB", "#3B82F6", "#FFFFFF")
+            setPadding(dp(28), dp(14), dp(28), dp(14))
+            isFocusable = true
             setOnClickListener {
                 val entered = codeInput.text.toString().trim()
                 if (entered.length == 6 && entered.all { it.isDigit() }) {
@@ -126,38 +194,42 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        attachFocusScale(connectBtn)
         val btnParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { leftMargin = 24 }
+        ).apply { leftMargin = dp(18) }
         codeRow.addView(connectBtn, btnParams)
         root.addView(codeRow)
 
         messageText = TextView(this).apply {
             text = ""
-            textSize = 26f
+            textSize = 24f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            setPadding(0, 40, 0, 16)
+            setPadding(0, dp(24), 0, dp(10))
         }
         root.addView(messageText)
 
         appTitleText = TextView(this).apply {
             text = ""
-            textSize = 30f
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#E2E8F0"))
             gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 24)
+            setPadding(0, dp(8), 0, dp(14))
         }
         root.addView(appTitleText)
 
         downloadBtn = Button(this).apply {
             text = "Download & Install App"
-            textSize = 22f
+            textSize = 20f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#16A34A"))
-            setPadding(48, 28, 48, 28)
+            background = makeTvButtonBg("#16A34A", "#22C55E", "#FFFFFF")
+            setPadding(dp(34), dp(18), dp(34), dp(18))
+            isFocusable = true
             visibility = View.GONE
             setOnClickListener {
                 if (queuedUrl.startsWith("https://")) {
@@ -165,32 +237,54 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        attachFocusScale(downloadBtn)
         root.addView(downloadBtn)
 
         accessBtn = Button(this).apply {
             text = "Enable Remote Button Control"
-            textSize = 18f
+            textSize = 16f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setBackgroundColor(Color.parseColor("#334155"))
-            setPadding(36, 18, 36, 18)
+            background = makeTvButtonBg("#334155", "#475569", "#38BDF8")
+            setPadding(dp(28), dp(14), dp(28), dp(14))
+            isFocusable = true
             setOnClickListener {
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                } catch (_: Exception) {
+                    statusText.text = "Open Fire TV Settings → Accessibility manually."
+                }
             }
         }
+        attachFocusScale(accessBtn)
         val accessParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 36 }
+        ).apply { topMargin = dp(24) }
         root.addView(accessBtn, accessParams)
 
-        setContentView(root)
+        hintText = TextView(this).apply {
+            text = "Use your TV remote arrows — the selected box glows bright white/blue."
+            textSize = 14f
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, 0)
+        }
+        root.addView(hintText)
+
+        scroll.addView(root)
+        setContentView(scroll)
 
         val saved = prefs.getString("roomCode", "") ?: ""
         if (saved.length == 6) {
             activeRoomCode = saved
             codeInput.setText(saved)
             statusText.text = "Listening on room $saved"
+            connectBtn.requestFocus()
             startPolling()
+        } else {
+            codeInput.requestFocus()
         }
     }
 
@@ -292,11 +386,15 @@ class MainActivity : AppCompatActivity() {
     private fun downloadAndInstallApk(apkUrl: String, label: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             statusText.text = "Allow Unknown Apps for KinBeam TV first."
-            val permIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(permIntent)
+            try {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(permIntent)
+            } catch (_: Exception) {
+                statusText.text = "Turn on Install Unknown Apps for KinBeam TV in Settings."
+            }
             return
         }
 
