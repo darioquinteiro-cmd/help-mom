@@ -31,11 +31,18 @@ export function AuthWelcome({ onOpenTvView }: AuthWelcomeProps) {
     <div className="min-h-screen bg-[#F7F8FA] flex flex-col">
       <header className="bg-white border-b border-[#E2E6EC]">
         <div className="max-w-[1040px] mx-auto px-6 h-16 flex items-center justify-between">
-          <span className="font-display text-xl font-bold tracking-tight text-[#111827] whitespace-nowrap">
-            KinBeam
-          </span>
+          <div className="flex items-center gap-3 whitespace-nowrap">
+            <img
+              src="/assets/aistudio/download_1968eebe.jpg"
+              alt="Global Com Link logo"
+              className="h-9 w-auto rounded-lg bg-black object-contain px-1"
+            />
+            <span className="font-display text-xl font-bold tracking-tight text-[#111827]">
+              Global Com Link
+            </span>
+          </div>
           <span className="text-sm text-[#6B7280] whitespace-nowrap">
-            PC to Google TV
+            PC to Fire TV &amp; Google TV
           </span>
         </div>
       </header>

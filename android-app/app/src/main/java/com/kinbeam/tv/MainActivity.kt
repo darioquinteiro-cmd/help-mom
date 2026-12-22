@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -36,8 +37,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : AppCompatActivity() {
 
-    private val firestoreRoomBase =
-        "https://firestore.googleapis.com/v1/projects/spherical-upgrade-d3x0l/databases/ai-studio-b8bc3be2-4691-46a7-986b-2f1bb27cd9ab/documents/tvRooms/"
+    private val firestoreRoomBase = KinBeamAccessibilityService.FIRESTORE_ROOM_BASE
 
     private val prefs by lazy { getSharedPreferences("kinbeam_tv", MODE_PRIVATE) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -132,9 +132,18 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
+        val logoView = ImageView(this).apply {
+            setImageResource(R.drawable.tv_banner)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        val logoParams = LinearLayout.LayoutParams(dp(220), dp(96)).apply {
+            bottomMargin = dp(4)
+        }
+        root.addView(logoView, logoParams)
+
         val heading = TextView(this).apply {
-            text = "KinBeam TV"
-            textSize = 32f
+            text = "Global Com Link"
+            textSize = 28f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         }
@@ -286,6 +295,25 @@ class MainActivity : AppCompatActivity() {
         } else {
             codeInput.requestFocus()
         }
+        handleAutoDownloadIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAutoDownloadIntent(intent)
+    }
+
+    private fun handleAutoDownloadIntent(src: Intent?) {
+        if (src == null || !src.getBooleanExtra("autoDownload", false)) return
+        val apkUrl = src.getStringExtra("apkUrl") ?: ""
+        val apkTitle = src.getStringExtra("apkTitle") ?: ""
+        src.removeExtra("autoDownload")
+        if (apkUrl.startsWith("https://")) {
+            queuedUrl = apkUrl
+            queuedTitle = apkTitle
+            downloadAndInstallApk(apkUrl, apkTitle)
+        }
     }
 
     override fun onResume() {
@@ -368,10 +396,10 @@ class MainActivity : AppCompatActivity() {
                         lastSeq = seq
                     } else if (seq > lastSeq) {
                         lastSeq = seq
-                        if (action == "OPEN_APK" && url.startsWith("https://")) {
+                        // When Accessibility Service is active, it owns background polling & command execution
+                        // so every button press executes exactly once across Home and other apps.
+                        if (KinBeamAccessibilityService.instance == null && action == "OPEN_APK" && url.startsWith("https://")) {
                             downloadAndInstallApk(url, title)
-                        } else {
-                            KinBeamAccessibilityService.instance?.executeAction(action)
                         }
                     }
                 }
@@ -385,7 +413,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun downloadAndInstallApk(apkUrl: String, label: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-            statusText.text = "Allow Unknown Apps for KinBeam TV first."
+            statusText.text = "Allow Unknown Apps for Global Com Link first."
             try {
                 val permIntent = Intent(
                     Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -393,7 +421,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 startActivity(permIntent)
             } catch (_: Exception) {
-                statusText.text = "Turn on Install Unknown Apps for KinBeam TV in Settings."
+                statusText.text = "Turn on Install Unknown Apps for Global Com Link in Settings."
             }
             return
         }

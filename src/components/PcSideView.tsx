@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,7 +9,6 @@ import {
   Copy,
   Download,
   Home,
-  Monitor,
   Plus,
   Send,
   Trash2,
@@ -32,6 +31,10 @@ import {
   TvRoomDoc,
 } from '../types/kinbeam';
 import { ApkInput, ProfileInput } from '../lib/kinbeamService';
+import { BookmarksBar } from './BookmarksBar';
+
+const DEFAULT_LOGO = '/assets/aistudio/download_1968eebe.jpg';
+const CUSTOM_LOGO_KEY = 'kinbeam_custom_logo_v1';
 
 interface PcSideViewProps {
   userEmail: string | null;
@@ -75,6 +78,60 @@ export function PcSideView({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [customLogo, setCustomLogo] = useState<string | null>(() => {
+    try {
+      const saved = window.localStorage.getItem(CUSTOM_LOGO_KEY);
+      return saved && saved.startsWith('data:image/') ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  const apkSectionRef = useRef<HTMLElement | null>(null);
+  const activeLogoSrc = customLogo || DEFAULT_LOGO;
+
+  function handleUploadLogo(file: File) {
+    if (!file.type.startsWith('image/')) {
+      setNotice({ type: 'err', text: 'Please pick an image file (PNG, JPG, or WebP).' });
+      return;
+    }
+    if (file.size > 1_500_000) {
+      setNotice({ type: 'err', text: 'Logo image is too large. Please pick a file under 1.5 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      if (!result.startsWith('data:image/')) return;
+      try {
+        window.localStorage.setItem(CUSTOM_LOGO_KEY, result);
+        setCustomLogo(result);
+        setNotice({ type: 'ok', text: 'Updated your logo on this page.' });
+      } catch {
+        setNotice({ type: 'err', text: 'Could not save logo — try a smaller image file.' });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleResetLogo() {
+    try {
+      window.localStorage.removeItem(CUSTOM_LOGO_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+    setCustomLogo(null);
+    setNotice({ type: 'ok', text: 'Restored default Global Com Link logo.' });
+  }
+
+  function handleUseBookmarkApk(bmTitle: string, bmUrl: string) {
+    setTitle(bmTitle);
+    setUrl(bmUrl);
+    setShowAddForm(true);
+    setNotice({ type: 'ok', text: `Loaded "${bmTitle}" below — click Save APK Link to queue it.` });
+    window.setTimeout(() => {
+      apkSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  }
 
   useEffect(() => {
     if (activeRoom?.caregiverMessage !== undefined) {
@@ -171,7 +228,7 @@ export function PcSideView({
       });
       setNotice({
         type: 'ok',
-        text: 'Created Mom’s 6-digit TV code. Type it once in the KinBeam TV APK.',
+        text: 'Created Mom’s 6-digit TV code. Type it once in the Global Com Link APK.',
       });
     } catch (err) {
       setNotice({
@@ -244,8 +301,12 @@ export function PcSideView({
       <header className="sticky top-0 z-30 bg-white border-b border-[#E2E6EC]">
         <div className="max-w-[960px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
           <div className="flex items-center gap-2.5 whitespace-nowrap">
-            <Monitor className="w-5 h-5 text-[#1D4ED8]" />
-            <span className="font-display text-xl font-bold tracking-tight">PC Side</span>
+            <img
+              src={activeLogoSrc}
+              alt="Global Com Link logo"
+              className="h-9 w-auto rounded-lg bg-black object-contain px-1 border border-[#E2E6EC]"
+            />
+            <span className="font-display text-xl font-bold tracking-tight">Global Com Link</span>
           </div>
 
           <button
@@ -266,7 +327,7 @@ export function PcSideView({
           </h1>
           <p className="text-base text-[#4B5563] mt-1">
             No RustDesk, AnyDesk, or TeamViewer needed. Everything goes through our own{' '}
-            <strong>KinBeam TV</strong> APK over the internet.
+            <strong>Global Com Link</strong> APK over the internet.
           </p>
         </div>
 
@@ -283,6 +344,15 @@ export function PcSideView({
           </div>
         )}
 
+        <BookmarksBar
+          logoSrc={activeLogoSrc}
+          hasCustomLogo={Boolean(customLogo)}
+          onUploadLogo={handleUploadLogo}
+          onResetLogo={handleResetLogo}
+          onUseApkLink={handleUseBookmarkApk}
+          onNotify={(type, text) => setNotice({ type, text })}
+        />
+
         {/* Step 1: Mom's 6-digit code + Cross-Network Remote */}
         <section className="bg-white border border-[#E2E6EC] rounded-2xl p-6 sm:p-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -291,7 +361,7 @@ export function PcSideView({
                 1. Mom’s TV connection &amp; remote control
               </h2>
               <p className="text-sm text-[#4B5563] mt-0.5">
-                Type this 6-digit code once inside the <strong>KinBeam TV</strong> APK. Works
+                Type this 6-digit code once inside the <strong>Global Com Link</strong> APK. Works
                 across different Wi-Fi networks and different states.
               </p>
             </div>
@@ -331,7 +401,7 @@ export function PcSideView({
               {/* Remote Pad */}
               <div className="md:col-span-5 space-y-3">
                 <p className="text-xs font-semibold text-[#374151]">
-                  Live remote buttons (requires KinBeam TV APK + Remote Control ON)
+                  Live remote buttons (requires Global Com Link APK + Remote Control ON)
                 </p>
 
                 <div className="bg-[#0F172A] rounded-2xl p-4 space-y-3 text-white">
@@ -500,7 +570,10 @@ export function PcSideView({
         </section>
 
         {/* Step 2: Send any real .apk across networks */}
-        <section className="bg-white border border-[#E2E6EC] rounded-2xl p-6 sm:p-8 space-y-5">
+        <section
+          ref={apkSectionRef}
+          className="bg-white border border-[#E2E6EC] rounded-2xl p-6 sm:p-8 space-y-5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-semibold text-[#111827]">
@@ -508,7 +581,7 @@ export function PcSideView({
               </h2>
               <p className="text-sm text-[#4B5563] mt-0.5">
                 Paste any direct HTTPS <span className="font-mono">.apk</span> link. The{' '}
-                <strong>KinBeam TV</strong> APK downloads and opens the installer automatically.
+                <strong>Global Com Link</strong> APK downloads and opens the installer automatically.
               </p>
             </div>
             <button
@@ -747,14 +820,14 @@ export function PcSideView({
           )}
         </section>
 
-        {/* Step 3: Build Our Real KinBeam TV APK (Honest + Actionable) */}
+        {/* Step 3: Build Our Real Global Com Link APK (Honest + Actionable) */}
         <section className="bg-white border border-[#E2E6EC] rounded-2xl p-6 sm:p-8 space-y-4">
           <h2 className="font-display text-xl font-semibold text-[#111827]">
-            3. Download our new KinBeam TV APK (Fire TV 4K &amp; Google TV)
+            3. Download our new Global Com Link APK (Fire TV 4K &amp; Google TV)
           </h2>
           <p className="text-sm text-[#4B5563] leading-relaxed">
             This web preview does not have the Android compiler installed, so the full native{' '}
-            <strong>KinBeam TV</strong> Android source code (<span className="font-mono">android-app/</span>)
+            <strong>Global Com Link</strong> Android source code (<span className="font-mono">android-app/</span>)
             and automatic cloud builder (<span className="font-mono">.github/workflows/build-apk.yml</span>)
             are included right inside this project. It works across <strong>different networks</strong>{' '}
             using your Firebase database over HTTPS—no Google Play Store, no same Wi-Fi, no VPN.

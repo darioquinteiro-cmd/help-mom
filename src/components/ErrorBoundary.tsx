@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('KinBeam ErrorBoundary caught:', error, info);
+    console.error('Global Com Link ErrorBoundary caught:', error, info);
   }
 
   public render() {
@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={() => window.location.reload()}
               className="px-5 py-2.5 text-sm font-medium text-white bg-[#1D4ED8] rounded-lg hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
             >
-              Reload KinBeam
+              Reload Global Com Link
             </button>
           </div>
         </div>
