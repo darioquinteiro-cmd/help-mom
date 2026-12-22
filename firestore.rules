@@ -1,0 +1,418 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[0-9]{6}$');
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 400 && url.matches('^https://[^\\s]+$');
+    }
+
+    function isValidOptionalHttpsUrl(url) {
+      return url is string && (url.size() == 0 || isValidHttpsUrl(url));
+    }
+
+    function isValidOptionalCode(code) {
+      return code is string && (code.size() == 0 || isValidCode(code));
+    }
+
+    function isValidCategory(category) {
+      return category is string && category in ['remote', 'sideload', 'launcher', 'media', 'utility'];
+    }
+
+    function isValidRemoteApp(remoteApp) {
+      return remoteApp is string && remoteApp in ['rustdesk', 'anydesk', 'teamviewer', 'other'];
+    }
+
+    function isValidChecklist(checklist) {
+      return checklist is map
+        && checklist.keys().hasAll([
+          'downloaderInstalled',
+          'developerEnabled',
+          'unknownAppsEnabled',
+          'remoteAppInstalled',
+          'accessibilityEnabled',
+          'unattendedTested',
+          'homeScreenPinned'
+        ])
+        && checklist.keys().hasOnly([
+          'downloaderInstalled',
+          'developerEnabled',
+          'unknownAppsEnabled',
+          'remoteAppInstalled',
+          'accessibilityEnabled',
+          'unattendedTested',
+          'homeScreenPinned'
+        ])
+        && checklist.downloaderInstalled is bool
+        && checklist.developerEnabled is bool
+        && checklist.unknownAppsEnabled is bool
+        && checklist.remoteAppInstalled is bool
+        && checklist.accessibilityEnabled is bool
+        && checklist.unattendedTested is bool
+        && checklist.homeScreenPinned is bool;
+    }
+
+    // Validation Blueprint: TvProfile
+    function isValidTvProfile(data, expectedOwnerId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'label',
+        'deviceModel',
+        'locationLabel',
+        'roomCode',
+        'remoteApp',
+        'remoteId',
+        'tailscaleAddress',
+        'caregiverNotes',
+        'checklist',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'label',
+        'deviceModel',
+        'locationLabel',
+        'roomCode',
+        'remoteApp',
+        'remoteId',
+        'tailscaleAddress',
+        'caregiverNotes',
+        'checklist',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && isValidId(data.ownerId)
+      && data.ownerId == expectedOwnerId
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+      && data.deviceModel is string && data.deviceModel.size() <= 80
+      && data.locationLabel is string && data.locationLabel.size() <= 60
+      && isValidCode(data.roomCode)
+      && isValidRemoteApp(data.remoteApp)
+      && data.remoteId is string && data.remoteId.size() <= 64
+      && data.tailscaleAddress is string && data.tailscaleAddress.size() <= 64
+      && data.caregiverNotes is string && data.caregiverNotes.size() <= 800
+      && isValidChecklist(data.checklist)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ApkLink
+    function isValidApkLink(data, expectedOwnerId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'title',
+        'packageName',
+        'category',
+        'version',
+        'url',
+        'shortCode',
+        'plainNote',
+        'installTip',
+        'verifiedSource',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'title',
+        'packageName',
+        'category',
+        'version',
+        'url',
+        'shortCode',
+        'plainNote',
+        'installTip',
+        'verifiedSource',
+        'pinned',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && isValidId(data.ownerId)
+      && data.ownerId == expectedOwnerId
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 60
+      && data.packageName is string && data.packageName.size() <= 100
+      && isValidCategory(data.category)
+      && data.version is string && data.version.size() <= 24
+      && isValidHttpsUrl(data.url)
+      && isValidCode(data.shortCode)
+      && data.plainNote is string && data.plainNote.size() <= 240
+      && data.installTip is string && data.installTip.size() <= 240
+      && data.verifiedSource is string && data.verifiedSource.size() <= 60
+      && data.pinned is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ShortCode (No PII)
+    function isValidShortCode(data, expectedCode, expectedOwnerId) {
+      return data.keys().hasAll([
+        'code',
+        'ownerId',
+        'title',
+        'category',
+        'version',
+        'url',
+        'plainNote',
+        'installTip',
+        'verifiedSource',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'code',
+        'ownerId',
+        'title',
+        'category',
+        'version',
+        'url',
+        'plainNote',
+        'installTip',
+        'verifiedSource',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.code is string
+      && data.code == expectedCode
+      && isValidCode(data.code)
+      && data.ownerId is string
+      && isValidId(data.ownerId)
+      && data.ownerId == expectedOwnerId
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 60
+      && isValidCategory(data.category)
+      && data.version is string && data.version.size() <= 24
+      && isValidHttpsUrl(data.url)
+      && data.plainNote is string && data.plainNote.size() <= 240
+      && data.installTip is string && data.installTip.size() <= 240
+      && data.verifiedSource is string && data.verifiedSource.size() <= 60
+      && data.active is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidRemoteCmd(cmd) {
+      return cmd is map
+        && cmd.keys().hasAll(['seq', 'action', 'text'])
+        && cmd.keys().hasOnly(['seq', 'action', 'text'])
+        && cmd.seq is int && cmd.seq >= 0 && cmd.seq <= 1000000000
+        && cmd.action is string
+        && cmd.action in ['NONE', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'OK', 'BACK', 'HOME', 'VOL_UP', 'VOL_DOWN', 'MUTE', 'OPEN_APK']
+        && cmd.text is string && cmd.text.size() <= 120;
+    }
+
+    // Validation Blueprint: TvRoom (No PII)
+    function isValidTvRoom(data, expectedRoomCode, expectedOwnerId) {
+      return data.keys().hasAll([
+        'roomCode',
+        'ownerId',
+        'label',
+        'activeCode',
+        'activeTitle',
+        'activeUrl',
+        'activeTip',
+        'caregiverMessage',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'roomCode',
+        'ownerId',
+        'label',
+        'activeCode',
+        'activeTitle',
+        'activeUrl',
+        'activeTip',
+        'caregiverMessage',
+        'remoteCmd',
+        'createdAt',
+        'updatedAt'
+      ])
+      && (!('remoteCmd' in data) || isValidRemoteCmd(data.remoteCmd))
+      && data.roomCode is string
+      && data.roomCode == expectedRoomCode
+      && isValidCode(data.roomCode)
+      && data.ownerId is string
+      && isValidId(data.ownerId)
+      && data.ownerId == expectedOwnerId
+      && data.label is string && data.label.size() >= 1 && data.label.size() <= 60
+      && isValidOptionalCode(data.activeCode)
+      && data.activeTitle is string && data.activeTitle.size() <= 60
+      && isValidOptionalHttpsUrl(data.activeUrl)
+      && data.activeTip is string && data.activeTip.size() <= 240
+      && data.caregiverMessage is string && data.caregiverMessage.size() <= 240
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Private Caregiver Profiles & Remote Access Details
+    match /users/{userId}/tvProfiles/{profileId} {
+      allow get: if isOwner(userId) && isValidId(profileId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(profileId)
+        && isValidTvProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/tvRooms/$(incoming().roomCode)).data.ownerId == userId;
+      allow update: if isOwner(userId)
+        && isValidId(profileId)
+        && isValidTvProfile(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().roomCode == existing().roomCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'label',
+            'deviceModel',
+            'locationLabel',
+            'remoteApp',
+            'remoteId',
+            'tailscaleAddress',
+            'caregiverNotes',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['checklist', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(profileId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Private Caregiver APK Library
+    match /users/{userId}/apkLinks/{apkId} {
+      allow get: if isOwner(userId) && isValidId(apkId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(apkId)
+        && isValidApkLink(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/shortCodes/$(incoming().shortCode)).data.ownerId == userId;
+      allow update: if isOwner(userId)
+        && isValidId(apkId)
+        && isValidApkLink(incoming(), userId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().shortCode == existing().shortCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'packageName',
+            'category',
+            'version',
+            'url',
+            'plainNote',
+            'installTip',
+            'verifiedSource',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['pinned', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(apkId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Public-by-Exact-Code APK Lookup (No list, no PII)
+    match /shortCodes/{code} {
+      allow get: if isValidCode(code);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidCode(code)
+        && isValidShortCode(incoming(), code, request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidCode(code)
+        && isValidShortCode(incoming(), code, existing().ownerId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'category',
+            'version',
+            'url',
+            'plainNote',
+            'installTip',
+            'verifiedSource',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidCode(code) && existing().ownerId == request.auth.uid;
+    }
+
+    // Public-by-Exact-Room-Code Live TV Queue Board (No list, no PII)
+    match /tvRooms/{roomCode} {
+      allow get: if isValidCode(roomCode);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidCode(roomCode)
+        && isValidTvRoom(incoming(), roomCode, request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidCode(roomCode)
+        && isValidTvRoom(incoming(), roomCode, existing().ownerId)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().roomCode == existing().roomCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeCode',
+            'activeTitle',
+            'activeUrl',
+            'activeTip',
+            'caregiverMessage',
+            'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['remoteCmd', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['label', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidCode(roomCode) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

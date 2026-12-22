@@ -1,0 +1,6 @@
+{
+  "name": "KinBeam",
+  "description": "Caregiver APK downloader hub and large-print Google TV receiver for setting up and remotely helping an elderly parent's streaming stick from another state.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

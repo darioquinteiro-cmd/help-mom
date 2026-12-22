@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">KinBeam TV</string>
+    <string name="accessibility_label">KinBeam TV Remote Helper</string>
+    <string name="accessibility_description">Lets your family member press Back, Home, Volume, and OK from their computer across different networks.</string>
+</resources>

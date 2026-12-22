@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "TvProfile": {
+      "title": "TvProfile",
+      "description": "Private caregiver record for a family member's Google TV streaming stick, remote access IDs, and setup progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the caregiver who owns this profile.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Friendly TV name, such as Mom's Living Room TV.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "deviceModel": {
+          "type": "string",
+          "description": "Google TV streaming device model.",
+          "maxLength": 80
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "City, state, or time zone label.",
+          "maxLength": 60
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Permanent 6-digit pairing code used by Mom's TV receiver screen.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "remoteApp": {
+          "type": "string",
+          "description": "Preferred remote takeover app.",
+          "enum": ["rustdesk", "anydesk", "teamviewer", "other"]
+        },
+        "remoteId": {
+          "type": "string",
+          "description": "Non-secret remote app device ID (e.g., RustDesk or AnyDesk ID).",
+          "maxLength": 64
+        },
+        "tailscaleAddress": {
+          "type": "string",
+          "description": "Optional Tailscale device name or private mesh IP.",
+          "maxLength": 64
+        },
+        "caregiverNotes": {
+          "type": "string",
+          "description": "Helpful reminders for phone calls (HDMI port, Wi-Fi note, button tips).",
+          "maxLength": 800
+        },
+        "checklist": {
+          "type": "object",
+          "description": "Map of 7 setup completion booleans."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "deviceModel",
+        "locationLabel",
+        "roomCode",
+        "remoteApp",
+        "remoteId",
+        "tailscaleAddress",
+        "caregiverNotes",
+        "checklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApkLink": {
+      "title": "ApkLink",
+      "description": "Private caregiver library entry for an HTTPS APK download link paired with a 6-digit short code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the caregiver who owns this APK entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Readable app name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "packageName": {
+          "type": "string",
+          "description": "Optional Android package identifier.",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "App purpose category.",
+          "enum": ["remote", "sideload", "launcher", "media", "utility"]
+        },
+        "version": {
+          "type": "string",
+          "description": "App version label.",
+          "maxLength": 24
+        },
+        "url": {
+          "type": "string",
+          "description": "Direct HTTPS download URL for the APK file.",
+          "minLength": 10,
+          "maxLength": 400,
+          "pattern": "^https://[^\\s]+$"
+        },
+        "shortCode": {
+          "type": "string",
+          "description": "Unique 6-digit numeric code matching shortCodes/{code}.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "plainNote": {
+          "type": "string",
+          "description": "Plain-English description displayed on Mom's TV screen.",
+          "maxLength": 240
+        },
+        "installTip": {
+          "type": "string",
+          "description": "Simple instruction shown after downloading on the TV.",
+          "maxLength": 240
+        },
+        "verifiedSource": {
+          "type": "string",
+          "description": "Source attribution such as Official GitHub Release.",
+          "maxLength": 60
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "Whether this APK is starred at the top of the library."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "packageName",
+        "category",
+        "version",
+        "url",
+        "shortCode",
+        "plainNote",
+        "installTip",
+        "verifiedSource",
+        "pinned",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShortCode": {
+      "title": "ShortCode",
+      "description": "Public-by-exact-code lookup document containing zero PII so a Google TV browser can retrieve a single queued APK URL.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "6-digit numeric code matching document ID.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the caregiver who created this code.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Readable app name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "description": "App purpose category.",
+          "enum": ["remote", "sideload", "launcher", "media", "utility"]
+        },
+        "version": {
+          "type": "string",
+          "description": "App version label.",
+          "maxLength": 24
+        },
+        "url": {
+          "type": "string",
+          "description": "Direct HTTPS download URL for the APK file.",
+          "minLength": 10,
+          "maxLength": 400,
+          "pattern": "^https://[^\\s]+$"
+        },
+        "plainNote": {
+          "type": "string",
+          "description": "Plain-English note shown on the TV screen.",
+          "maxLength": 240
+        },
+        "installTip": {
+          "type": "string",
+          "description": "Simple post-download instruction shown on the TV.",
+          "maxLength": 240
+        },
+        "verifiedSource": {
+          "type": "string",
+          "description": "Source attribution.",
+          "maxLength": 60
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this code is currently enabled for TV download."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "code",
+        "ownerId",
+        "title",
+        "category",
+        "version",
+        "url",
+        "plainNote",
+        "installTip",
+        "verifiedSource",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TvRoom": {
+      "title": "TvRoom",
+      "description": "Public-by-exact-room-code live queue board so a paired Google TV browser shows the latest APK pushed by the caregiver without requiring TV sign-in.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "6-digit pairing code matching document ID.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the caregiver who controls this room.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Friendly TV screen label.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "activeCode": {
+          "type": "string",
+          "description": "Currently queued 6-digit APK code or empty string.",
+          "maxLength": 6,
+          "pattern": "^([0-9]{6})?$"
+        },
+        "activeTitle": {
+          "type": "string",
+          "description": "Title of the currently queued APK.",
+          "maxLength": 60
+        },
+        "activeUrl": {
+          "type": "string",
+          "description": "HTTPS URL of the currently queued APK or empty string.",
+          "maxLength": 400,
+          "pattern": "^(https://[^\\s]+)?$"
+        },
+        "activeTip": {
+          "type": "string",
+          "description": "Simple TV install instruction.",
+          "maxLength": 240
+        },
+        "caregiverMessage": {
+          "type": "string",
+          "description": "Friendly short note displayed in large print on the TV.",
+          "maxLength": 240
+        },
+        "remoteCmd": {
+          "type": "object",
+          "description": "Latest owner-authenticated remote button command for the native KinBeam TV APK."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "roomCode",
+        "ownerId",
+        "label",
+        "activeCode",
+        "activeTitle",
+        "activeUrl",
+        "activeTip",
+        "caregiverMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tvProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/TvProfile" },
+      "description": "Private caregiver TV profile records scoped strictly to the owning user."
+    },
+    "/users/{userId}/apkLinks/{apkId}": {
+      "schema": { "$ref": "#/entities/ApkLink" },
+      "description": "Private caregiver APK library links scoped strictly to the owning user."
+    },
+    "/shortCodes/{code}": {
+      "schema": { "$ref": "#/entities/ShortCode" },
+      "description": "Single-document exact-code lookup for Google TV browsers (no list access, no PII)."
+    },
+    "/tvRooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/TvRoom" },
+      "description": "Single-document paired TV queue board for Google TV browsers (no list access, no PII)."
+    }
+  }
+}
