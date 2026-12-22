@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   Check,
+  ClipboardPaste,
   Copy,
   Download,
   Home,
@@ -86,6 +87,31 @@ export function PcSideView({
     navigator.clipboard?.writeText(value).catch(() => {});
     setCopiedKey(key);
     window.setTimeout(() => setCopiedKey(null), 1800);
+  }
+
+  async function pasteUrl() {
+    setNotice(null);
+    if (!navigator.clipboard?.readText) {
+      setNotice({
+        type: 'err',
+        text: 'Browser blocked automatic paste. Click inside the link box and press Ctrl+V.',
+      });
+      return;
+    }
+    try {
+      const text = (await navigator.clipboard.readText()).trim();
+      if (!text) {
+        setNotice({ type: 'err', text: 'Clipboard is empty. Copy an APK link first.' });
+        return;
+      }
+      setUrl(text);
+      setNotice({ type: 'ok', text: 'Pasted link from clipboard.' });
+    } catch {
+      setNotice({
+        type: 'err',
+        text: 'Browser blocked automatic paste. Click inside the link box and press Ctrl+V.',
+      });
+    }
   }
 
   async function handleAdd(e: FormEvent) {
@@ -500,7 +526,7 @@ export function PcSideView({
               onSubmit={handleAdd}
               className="bg-[#F9FAFB] border border-[#E2E6EC] rounded-xl p-5 space-y-4"
             >
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-4">
                 <div>
                   <label
                     htmlFor="simple-title"
@@ -526,16 +552,42 @@ export function PcSideView({
                   >
                     Direct HTTPS .apk link
                   </label>
-                  <input
-                    id="simple-url"
-                    type="url"
-                    required
-                    maxLength={LIMITS.URL_MAX}
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://example.com/app.apk"
-                    className="w-full px-3.5 py-2.5 text-sm font-mono bg-white border border-[#D1D5DB] rounded-lg"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="simple-url"
+                      type="url"
+                      required
+                      maxLength={LIMITS.URL_MAX}
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://example.com/app.apk"
+                      className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-mono bg-white border border-[#D1D5DB] rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={pasteUrl}
+                      title="Paste link from clipboard"
+                      aria-label="Paste link from clipboard"
+                      className="inline-flex items-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-[#111827] bg-white hover:bg-[#F3F4F6] border border-[#D1D5DB] rounded-lg cursor-pointer shrink-0"
+                    >
+                      <ClipboardPaste className="w-4 h-4 text-[#1D4ED8]" />
+                      <span>Paste</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => copy('form-url', url)}
+                      disabled={!url}
+                      title="Copy link"
+                      aria-label="Copy link"
+                      className="p-2.5 text-[#4B5563] hover:text-[#1D4ED8] bg-white hover:bg-[#F3F4F6] border border-[#D1D5DB] rounded-lg cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {copiedKey === 'form-url' ? (
+                        <Check className="w-4 h-4 text-[#15803D]" />
+                      ) : (
+                        <Copy className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </div>
               <div>
@@ -618,6 +670,34 @@ export function PcSideView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => copy(`code-${apk.id}`, apk.shortCode)}
+                        title="Copy 6-digit code"
+                        aria-label={`Copy code for ${apk.title}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-[#374151] bg-[#F3F4F6] hover:bg-[#E5E7EB] rounded-lg cursor-pointer whitespace-nowrap"
+                      >
+                        {copiedKey === `code-${apk.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>Copy code</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copy(`url-${apk.id}`, apk.url)}
+                        title="Copy APK link"
+                        aria-label={`Copy link for ${apk.title}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-[#374151] bg-[#F3F4F6] hover:bg-[#E5E7EB] rounded-lg cursor-pointer whitespace-nowrap"
+                      >
+                        {copiedKey === `url-${apk.id}` ? (
+                          <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>Copy link</span>
+                      </button>
                       {profile && (
                         <button
                           type="button"
