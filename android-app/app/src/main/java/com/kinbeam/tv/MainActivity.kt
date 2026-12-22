@@ -12,6 +12,7 @@ import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -157,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(Color.WHITE)
             setBackgroundColor(Color.parseColor("#16A34A"))
             setPadding(48, 28, 48, 28)
-            visibility = Button.GONE
+            visibility = View.GONE
             setOnClickListener {
                 if (queuedUrl.startsWith("https://")) {
                     downloadAndInstallApk(queuedUrl, queuedTitle)
@@ -263,10 +264,10 @@ class MainActivity : AppCompatActivity() {
                     queuedUrl = url
                     if (title.isNotEmpty() && url.startsWith("https://")) {
                         appTitleText.text = "Ready: $title"
-                        downloadBtn.visibility = Button.VISIBLE
+                        downloadBtn.visibility = View.VISIBLE
                     } else {
                         appTitleText.text = "No app waiting right now"
-                        downloadBtn.visibility = Button.GONE
+                        downloadBtn.visibility = View.GONE
                     }
 
                     if (lastSeq == -1) {
@@ -333,7 +334,7 @@ class MainActivity : AppCompatActivity() {
                     return@execute
                 }
 
-                val total = conn.contentLengthLong
+                val total = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                 var copied = 0L
                 conn.inputStream.use { input ->
                     FileOutputStream(outFile).use { output ->

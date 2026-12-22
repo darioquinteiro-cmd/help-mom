@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build-apk:
@@ -21,7 +22,14 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 34 SDK & accept licenses
+        run: |
+          SDK_DIR="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          echo "sdk.dir=$SDK_DIR" > android-app/local.properties
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -30,7 +38,7 @@ jobs:
 
       - name: Build KinBeam TV APK (Fire TV 4K & Google TV)
         working-directory: android-app
-        run: gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload downloadable APK
         uses: actions/upload-artifact@v4

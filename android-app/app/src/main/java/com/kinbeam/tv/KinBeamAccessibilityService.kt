@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -58,10 +59,10 @@ class KinBeamAccessibilityService : AccessibilityService() {
                 }
             }
             "OK" -> clickFocusedNode()
-            "UP" -> moveFocus(AccessibilityNodeInfo.FOCUS_UP)
-            "DOWN" -> moveFocus(AccessibilityNodeInfo.FOCUS_DOWN)
-            "LEFT" -> moveFocus(AccessibilityNodeInfo.FOCUS_LEFT)
-            "RIGHT" -> moveFocus(AccessibilityNodeInfo.FOCUS_RIGHT)
+            "UP" -> moveFocus(View.FOCUS_UP)
+            "DOWN" -> moveFocus(View.FOCUS_DOWN)
+            "LEFT" -> moveFocus(View.FOCUS_LEFT)
+            "RIGHT" -> moveFocus(View.FOCUS_RIGHT)
         }
     }
 
